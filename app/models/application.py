@@ -17,3 +17,10 @@ class Application(Base):
     order:Mapped["orders"] = relationship(back_populates="application")
     order_id:Mapped[int] = mapped_column(ForeignKey("orders.id"))   
     images:Mapped[list[str]] = mapped_column(JSON)
+    payment_session_id: Mapped[str | None] = mapped_column(
+                String(255),
+                nullable=True,
+            )
+    email:Mapped[str] = mapped_column(String)
+    phone:Mapped[str] = mapped_column(String)
+    status:Mapped[str] = mapped_column(String)

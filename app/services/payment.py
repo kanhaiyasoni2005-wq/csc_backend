@@ -6,12 +6,12 @@ from app.core.config import settings
 async def create_cashfree_order(payment):
     payload = {
         "order_id": payment.order_id,
-        "order_amount": float(payment.amount),
+        "order_amount": round(float(payment.amount), 2),
         "order_currency": payment.currency,
         "customer_details": {
             "customer_id": payment.customer_id,
             "customer_email": payment.customer_email,
-            "customer_phone": payment.customer_phone,
+            "customer_phone": payment.customer_phone
         },
     }
 
@@ -24,16 +24,28 @@ async def create_cashfree_order(payment):
 
     async with httpx.AsyncClient(timeout=30) as client:
         response = await client.post(
-            f"{settings.CASHFREE_BASE_URL}/orders",
+            f"{settings.CASHFREE_BASE_URL.rstrip('/')}/orders",
             json=payload,
             headers=headers,
         )
 
+    # Debugging: actual response check karein
+    print("Cashfree status:", response.status_code)
+    print("Cashfree response:", response.text)
+
     if response.status_code not in (200, 201):
-        raise ValueError("Cashfree order creation failed")
+        raise ValueError(
+            f"Cashfree API error {response.status_code}: {response.text}"
+        )
 
-    return response.json()
+    result = response.json()
 
+    if not result.get("payment_session_id"):
+        raise ValueError(
+            f"Cashfree response mein payment_session_id nahi hai: {result}"
+        )
+
+    return result
 async def fetch_cashfree_payments(order_id: str):
     headers = {
         "x-client-id": settings.CASHFREE_APP_ID,

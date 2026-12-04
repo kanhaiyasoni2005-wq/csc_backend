@@ -1,6 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 import httpx
 from sqlalchemy.orm import Session
+from app.models.application import Application
+from app.models.order import orders
+from app.models.user import user
 from app.services.payment import (
     create_cashfree_order,
     fetch_cashfree_payments,
@@ -11,46 +14,98 @@ from app.models.payment import PaymentOrder
 from app.schemas.payment import PaymentRequest, PaymentResponse
 from app.services.payment import create_cashfree_order
 from cashfree_pg.api_client import Cashfree
-
+from helper import is_authenticated
+from app.schemas.user import userResponse
+from app.schemas.order import applicationSchema
 payment_router = APIRouter(prefix="/payment", tags=["Payment"])
+
+
 
 
 @payment_router.post("/create", response_model=PaymentResponse)
 async def create_payment(
-    data: PaymentRequest,
+    data: applicationSchema,
     db: Session = Depends(get_db),
+    authuser: userResponse = Depends(is_authenticated),
 ):
-    payment = PaymentOrder(
-        customer_id=data.customer_id,
-        customer_email=str(data.customer_email),
-        customer_phone=data.customer_phone,
-        amount=data.amount,
-        status="PENDING",
-    )
-
-    db.add(payment)
-    db.commit()
-    db.refresh(payment)
-
     try:
+        user_data = (
+            db.query(user)
+            .filter(user.id == authuser.id)
+            .first()
+        )
+
+        if user_data is None:
+            raise HTTPException(
+                status_code=404,
+                detail="User not found",
+            )
+
+        order = (
+            db.query(orders)
+            .filter(orders.user_id == authuser.id)
+            .first()
+        )
+
+        if order is None:
+            order = orders(user_id=authuser.id)
+            db.add(order)
+            db.flush()
+
+        new_application = Application(
+            service_id=data.service_id,
+            price=data.price,
+            order_id=order.id,
+            images=data.images,
+            email = user_data.email,
+            phone = user_data.phone,
+            status = "PENDING"
+        )
+
+        db.add(new_application)
+        db.flush()
+
+        payment = PaymentOrder(
+            customer_id=user_data.id,
+            customer_email=str(user_data.email),
+            customer_phone=user_data.phone,
+            amount=data.price,
+            status="PENDING",
+        )
+        
+
+        db.add(payment)
+        db.commit()
+        db.refresh(payment)
+
         result = await create_cashfree_order(payment)
 
         payment.payment_session_id = result["payment_session_id"]
-        payment.order_id = result["order_id"]
+        
+
         db.commit()
         db.refresh(payment)
-        payment.order_id
 
-    except (ValueError, KeyError):
-        payment.status = "CREATE_FAILED"
-        db.commit()
+        return payment
 
+    except HTTPException:
+        db.rollback()
+        raise
+
+    except (ValueError, KeyError) as e:
+        db.rollback()
         raise HTTPException(
             status_code=502,
             detail="Cashfree order create nahi hua",
+        ) from e
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Payment create karte samay error aaya",
         )
 
-    return payment
 
 
 @payment_router.post("/verify/{payment_id}")

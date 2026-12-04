@@ -29,7 +29,7 @@ def order_add(data: applicationSchema, db: Session, user: userResponse):
 
     print("DATABASE IMAGES:", type(new_application.images))
     print("DATABASE VALUE:", new_application.images)
-
+   
     return new_application
 def get_application(db:Session,user_id:int):
    fatchd = db.query(orders).filter(orders.user_id == user_id).all()

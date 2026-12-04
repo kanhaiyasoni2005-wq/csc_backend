@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.services.category import category_fatch, create_cate
 
 
-category_routes = APIRouter(prefix="/category",tags=["Category"])
+category_routes = APIRouter(prefix="/category",tags=["Category","Category Management"])
 
 @category_routes.post("/create",status_code=status.HTTP_201_CREATED,response_model=CategoryResponse)
 def create_category(data:CategorySchema, db:Session = Depends(get_db)):
