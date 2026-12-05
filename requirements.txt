@@ -8,6 +8,6 @@ python-multipart
 
 # Password Hashing
 pwdlib[argon2]
-
+psycopg[binary]
 # JWT Authentication
 PyJWT
